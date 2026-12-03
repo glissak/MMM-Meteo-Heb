@@ -1,0 +1,26 @@
+{
+	"name": "mmm-meteo-heb",
+	"version": "1.0.0",
+	"description": "MagicMirror² module: current weather and the next days as temperature range bars, in Hebrew and right to left, from Open-Meteo (free, no API key)",
+	"main": "MMM-Meteo-Heb.js",
+	"scripts": {
+		"test": "node test.js"
+	},
+	"engines": {
+		"node": ">=18"
+	},
+	"keywords": [
+		"MagicMirror",
+		"weather",
+		"hebrew",
+		"rtl",
+		"open-meteo",
+		"forecast"
+	],
+	"author": "Fabien Bounoir (original MMM-Meteo), Gal Lissak (Hebrew version)",
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/glissak/MMM-Meteo-Heb.git"
+	}
+}
