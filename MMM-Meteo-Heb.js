@@ -5,6 +5,7 @@ Module.register('MMM-Meteo-Heb', {
     lat: null,
     lon: null,
     days: 4,                  // jours de prévision, à partir de demain
+    hours: 5,                 // hourly forecast rows, starting next hour; 0 hides the table and its title
     updateInterval: 10 * 60   // en secondes
   },
 
@@ -23,16 +24,21 @@ Module.register('MMM-Meteo-Heb', {
     const params = new URLSearchParams({
       latitude: this.config.lat,
       longitude: this.config.lon,
-      current: 'temperature_2m,apparent_temperature,weather_code,wind_speed_10m,is_day',
-      daily: 'weather_code,temperature_2m_max,temperature_2m_min',
+      current: 'temperature_2m,apparent_temperature,weather_code,wind_speed_10m,is_day,relative_humidity_2m,precipitation',
+      daily: 'weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset',
       timezone: 'auto',
       forecast_days: this.config.days + 1
     });
+    if (this.config.hours > 0) {
+      params.set('hourly', 'temperature_2m,weather_code,relative_humidity_2m,precipitation,is_day');
+      params.set('forecast_hours', this.config.hours + 1);   // the list starts at the current hour, which is skipped
+    }
     try {
       const response = await fetch('https://api.open-meteo.com/v1/forecast?' + params);
       if (!response.ok) throw new Error('Open-Meteo ' + response.status);
       const weather = await response.json();
-      const changed = JSON.stringify(weather.daily) !== JSON.stringify(this.weather && this.weather.daily);
+      const forecast = (w) => JSON.stringify([w && w.daily, w && w.hourly]);
+      const changed = forecast(weather) !== forecast(this.weather);
       this.weather = weather;
       this.updateDom(changed ? 800 : 0);
     } catch (error) {
@@ -54,11 +60,39 @@ Module.register('MMM-Meteo-Heb', {
     const current = MET_el('div', 'MET_current');
     current.style.setProperty('--MET-color', info.color);
     const line = MET_el('div', 'MET_now');
-    line.appendChild(MET_el('span', 'MET_icon wi ' + info.icon));
-    line.appendChild(MET_el('span', 'MET_temp', Math.round(now.temperature_2m) + '°'));
+    // Weather icon with the next sun event (sunrise or sunset) under it
+    const side = MET_el('div', 'MET_side');
+    side.appendChild(MET_el('span', 'MET_icon wi ' + info.icon));
+    const sun = MET_sun(this.weather.daily, now.time);
+    if (sun) {
+      const sunLine = MET_el('div', 'MET_sun');
+      sunLine.appendChild(MET_el('i', 'wi ' + sun.icon));
+      sunLine.appendChild(MET_el('span', '', sun.time));
+      side.appendChild(sunLine);
+    }
+    line.appendChild(side);
+    const main = MET_el('div', 'MET_main');
+    main.appendChild(MET_el('div', 'MET_temp', now.temperature_2m.toFixed(1) + '°'));
+    main.appendChild(MET_el('div', 'MET_cond', 'מרגיש כמו ' + now.apparent_temperature.toFixed(1) + '°'));
+    line.appendChild(main);
     current.appendChild(line);
-    current.appendChild(MET_el('div', 'MET_cond',
-      info.text + ' · מרגיש כמו ' + Math.round(now.apparent_temperature) + '° · רוח ' + Math.round(now.wind_speed_10m) + ' קמ"ש'));
+
+    // One badge per detail: [icon, text, icon color]. Add a row here to add a badge.
+    const badges = [
+      ['wi-strong-wind', Math.round(now.wind_speed_10m) + ' קמ"ש'],
+      ['wi-humidity', Math.round(now.relative_humidity_2m) + '%'],
+      ['wi-umbrella', now.precipitation.toFixed(1) + ' מ"מ', MET_RAIN]
+    ];
+    const row = MET_el('div', 'MET_badges');
+    for (const [icon, text, color] of badges) {
+      const badge = MET_el('span', 'MET_badge');
+      const glyph = MET_el('i', 'wi ' + icon);
+      if (color) glyph.style.color = color;
+      badge.appendChild(glyph);
+      badge.appendChild(MET_el('span', '', text));
+      row.appendChild(badge);
+    }
+    current.appendChild(row);
     wrapper.appendChild(current);
 
     const days = MET_days(this.weather.daily, this.config.days);
@@ -84,6 +118,28 @@ Module.register('MMM-Meteo-Heb', {
         row.appendChild(MET_el('span', 'MET_max', day.max + '°'));
         list.appendChild(row);
       }
+      wrapper.appendChild(list);
+    }
+
+    const hours = MET_hours(this.weather.hourly, now.time, this.config.hours);
+    if (hours.length) {
+      const list = MET_el('div', 'MET_hours');
+      list.appendChild(MET_el('div', 'MET_label', hours.length + ' השעות הקרובות'));
+      const table = MET_el('div', 'MET_hourTable');
+      for (const hour of hours) {
+        table.appendChild(MET_el('span', 'MET_hourTime', hour.time));
+        const icon = MET_el('span', 'MET_dayIcon wi ' + hour.info.icon);
+        icon.style.setProperty('--MET-color', hour.info.color);
+        table.appendChild(icon);
+        table.appendChild(MET_el('span', 'MET_hourTemp', hour.temp + '°'));
+        for (const [glyph, text] of [['wi-humidity', hour.humidity + '%'], ['wi-umbrella', hour.rain + ' מ"מ']]) {
+          const cell = MET_el('span', 'MET_hourCell');
+          cell.appendChild(MET_el('i', 'wi ' + glyph));
+          cell.appendChild(MET_el('span', '', text));
+          table.appendChild(cell);
+        }
+      }
+      list.appendChild(table);
       wrapper.appendChild(list);
     }
     return wrapper;
@@ -133,4 +189,31 @@ function MET_days(daily, count) {
   return days;
 }
 
-if (typeof module !== 'undefined') module.exports = { MET_info, MET_days };
+// Next sun event: sunrise until it happens, then sunset, then tomorrow's sunrise.
+// `now` and the daily times are local ISO strings from the same Open-Meteo answer, so they compare as text.
+// ponytail: `now` is the API's time (15-minute steps) and the module redraws only on load, so the switch can lag ~25 minutes.
+function MET_sun(daily, now) {
+  if (!daily || !daily.sunrise || !daily.sunset) return null;
+  const hour = (iso) => iso.slice(11, 16);
+  if (now < daily.sunrise[0]) return { icon: 'wi-sunrise', time: hour(daily.sunrise[0]) };
+  if (now < daily.sunset[0]) return { icon: 'wi-sunset', time: hour(daily.sunset[0]) };
+  return { icon: 'wi-sunrise', time: hour(daily.sunrise[1] || daily.sunrise[0]) };
+}
+
+// Hourly forecast: the first `count` hours after `now` (local ISO strings from the same answer, compared as text)
+function MET_hours(hourly, now, count) {
+  if (!hourly || !hourly.time || !(count > 0)) return [];
+  return hourly.time
+    .map((time, i) => ({
+      iso: time,
+      time: time.slice(11, 16),
+      info: MET_info(hourly.weather_code[i], hourly.is_day[i] === 1),
+      temp: hourly.temperature_2m[i].toFixed(1),
+      humidity: Math.round(hourly.relative_humidity_2m[i]),
+      rain: hourly.precipitation[i].toFixed(1)
+    }))
+    .filter((hour) => hour.iso > now)
+    .slice(0, count);
+}
+
+if (typeof module !== 'undefined') module.exports = { MET_info, MET_days, MET_sun, MET_hours };

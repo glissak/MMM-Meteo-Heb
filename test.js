@@ -1,7 +1,25 @@
 // node test.js : vérifie les codes météo et le placement des barres de température
 const assert = require('assert');
 global.Module = { register() {} };
-const { MET_info, MET_days } = require('./MMM-Meteo-Heb.js');
+const { MET_info, MET_days, MET_sun, MET_hours } = require('./MMM-Meteo-Heb.js');
+
+const hourly = {
+  time: ['2026-12-04T13:00', '2026-12-04T14:00', '2026-12-04T15:00', '2026-12-04T16:00'],
+  weather_code: [61, 3, 0, 0], is_day: [1, 1, 1, 0],
+  temperature_2m: [15.5, 15, 14.26, 13], relative_humidity_2m: [77, 70.4, 66, 60], precipitation: [0.1, 0, 0, 0]
+};
+const nextHours = MET_hours(hourly, '2026-12-04T13:15', 2);
+assert.deepStrictEqual(nextHours.map((h) => [h.time, h.temp, h.humidity, h.rain]), [['14:00', '15.0', 70, '0.0'], ['15:00', '14.3', 66, '0.0']]);   // current hour skipped
+assert.strictEqual(MET_hours(hourly, '2026-12-04T13:00', 5).length, 3);          // exactly on the hour: that hour is skipped too
+assert.strictEqual(MET_hours(hourly, '2026-12-04T13:15', 5)[2].info.icon, 'wi-night-clear');
+assert.deepStrictEqual(MET_hours(hourly, '2026-12-04T13:15', 0), []);            // 0 hides the table
+assert.deepStrictEqual(MET_hours(undefined, '2026-12-04T13:15', 5), []);
+
+const sunTimes = { sunrise: ['2026-12-04T06:24', '2026-12-05T06:25'], sunset: ['2026-12-04T16:36', '2026-12-05T16:36'] };
+assert.deepStrictEqual(MET_sun(sunTimes, '2026-12-04T05:00'), { icon: 'wi-sunrise', time: '06:24' });   // before sunrise
+assert.deepStrictEqual(MET_sun(sunTimes, '2026-12-04T12:15'), { icon: 'wi-sunset', time: '16:36' });    // daytime
+assert.deepStrictEqual(MET_sun(sunTimes, '2026-12-04T20:00'), { icon: 'wi-sunrise', time: '06:25' });   // after sunset: tomorrow
+assert.strictEqual(MET_sun({}, '2026-12-04T12:15'), null);
 
 assert.strictEqual(MET_info(0, true).icon, 'wi-day-sunny');
 assert.strictEqual(MET_info(0, false).icon, 'wi-night-clear');

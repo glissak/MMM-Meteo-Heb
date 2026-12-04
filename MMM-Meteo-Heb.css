@@ -54,6 +54,26 @@
   opacity: 0.75;
 }
 
+.MET_badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4em;
+  margin-top: 0.7em;
+}
+
+.MET_badge {
+  align-items: center;
+  border: 1px solid rgb(255 255 255 / 0.25);
+  border-radius: 1em;
+  color: #ffffff;
+  display: inline-flex;
+  font-size: 0.7em;
+  gap: 0.45em;
+  line-height: 1;
+  padding: 0.4em 0.75em;
+  white-space: nowrap;
+}
+
 .MET_days {
   display: grid;
   gap: 0.1em;
@@ -130,3 +150,28 @@
 /* Tighter vertical spacing: no space above the current weather (original margin-top 0.4em), smaller space before the forecast (original gap 1.6em) */
 .MET_now { margin-top: 0; }
 .MET { gap: 0.8em; }
+
+/* Current weather: icon on the left, temperature on the right with "feels like" centered under it.
+   Original: icon 2.6em, temperature 4.8em white, condition line below both. */
+.MET_now { direction: ltr; justify-content: space-around; }
+.MET_icon { font-size: 3.4em; }
+.MET_main { text-align: center; }
+.MET_temp { color: #aaaaaa; font-size: 4.2em; }
+.MET_cond { direction: rtl; font-size: 0.8em; margin-top: 0.3em; opacity: 1; }
+
+/* Next sun event under the weather icon */
+.MET_side { text-align: center; }
+.MET_sun { align-items: center; color: #ffffff; display: flex; font-size: 0.85em; gap: 0.45em; justify-content: center; margin-top: 0.5em; }
+.MET_sun .wi { color: #ffd60a; }
+
+/* Hourly forecast: one grid for the whole table so the columns line up */
+.MET_hours .MET_label { margin-bottom: 0.3em; }
+.MET_hourTable { align-items: center; display: grid; font-size: 0.8em; gap: 0 0.6em; grid-template-columns: repeat(5, auto); justify-content: space-between; line-height: 1.8; }
+.MET_hourTime { color: #ffffff; }
+.MET_hourTemp { color: #999999; }
+.MET_hourCell { align-items: center; color: #ffffff; display: inline-flex; gap: 0.4em; white-space: nowrap; }
+
+/* Badges on one line; their width sets the module width (original fixed width: 13.1em) */
+.MET { width: max-content; }
+.MET_badges { flex-wrap: nowrap; }
+.MET_badge { font-size: 0.85em; }
